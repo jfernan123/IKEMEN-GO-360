@@ -445,7 +445,7 @@ int main(int argc, char **argv)
 				neuralCharacter = text::trim(n->text("character"));
 				neuralStage = text::trim(n->text("stage"));
 				std::vector<NeuralSelect::Opponent> opponents;
-				for (int i = 1; i <= 16; i++) {
+				for (int i = 1; i <= NeuralSelect::MAX_OPPONENTS; i++) {
 					const std::vector<std::string> parts = text::split(n->text("opponent" + std::to_string(i)), ',');
 					if (parts.empty() || text::trim(parts[0]).empty())
 						break;

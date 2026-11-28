@@ -122,6 +122,18 @@ void NeuralSelect::update(const platform::Pad &pad)
 		cursor_ = (cursor_ + count - 1) % count;
 	if (pressed(pad.right, last_.right))
 		cursor_ = (cursor_ + 1) % count;
+	// In the grid (more than ROW_MAX opponents), up and down move a row, staying in the column.
+	if (count > ROW_MAX) {
+		const int rows = (count + GRID_COLUMNS - 1) / GRID_COLUMNS;
+		const int column = cursor_ % GRID_COLUMNS;
+		int row = cursor_ / GRID_COLUMNS;
+		if (pressed(pad.up, last_.up) || pressed(pad.down, last_.down)) {
+			do
+				row = (row + (pad.up ? rows - 1 : 1)) % rows;
+			while (row * GRID_COLUMNS + column >= count);
+			cursor_ = row * GRID_COLUMNS + column;
+		}
+	}
 	const bool confirm = pressed(pad.a, last_.a) || pressed(pad.b, last_.b) || pressed(pad.x, last_.x) ||
 		pressed(pad.y, last_.y) || pressed(pad.rb, last_.rb) || pressed(pad.rt, last_.rt) || pressed(pad.start, last_.start);
 	if (confirm)
@@ -163,27 +175,50 @@ void NeuralSelect::draw()
 	centred("NEURAL POLICY", 220, 552, 2, DIM);
 	centred("VS", 470, 330, 6, TEXT);
 
-	// The opponents, one of which the player plays on the right.
+	// The opponents, one of which the player plays on the right: a row of big portraits for a few, a grid of small
+	// ones for many (the merged policy's 52).
 	const int count = (int)entries_.size();
-	const float boxWidth = 140, boxHeight = 200, gap = 12;
-	const float left = 560 + (680 - (count * boxWidth + (count - 1) * gap)) / 2;
-	for (int i = 0; i < count; i++) {
-		const float x = left + (float)i * (boxWidth + gap);
-		platform::fillRect(x, 160, boxWidth, boxHeight, PANEL);
-		drawPortrait(entries_[(size_t)i], x + 4, 164, boxWidth - 8, boxHeight - 8, true);
-		const bool here = i == cursor_;
-		if (here)
-			frame(x - 4, 156, boxWidth + 8, boxHeight + 8, 4, (time_ / 8) % 2 ? CURSOR : 0xFFFFFFFF);
+	const uint32_t blink = (time_ / 8) % 2 ? CURSOR : 0xFFFFFFFF;
+	float nameY = 400;
+	if (count <= ROW_MAX) {
+		const float boxWidth = 140, boxHeight = 200, gap = 12;
+		const float left = 560 + (680 - (count * boxWidth + (count - 1) * gap)) / 2;
+		for (int i = 0; i < count; i++) {
+			const float x = left + (float)i * (boxWidth + gap);
+			platform::fillRect(x, 160, boxWidth, boxHeight, PANEL);
+			drawPortrait(entries_[(size_t)i], x + 4, 164, boxWidth - 8, boxHeight - 8, true);
+			if (i == cursor_)
+				frame(x - 4, 156, boxWidth + 8, boxHeight + 8, 4, blink);
+		}
+	} else {
+		const int rows = (count + GRID_COLUMNS - 1) / GRID_COLUMNS;
+		const float gap = 6, areaWidth = 680, areaHeight = 400;
+		const float cell = std::min((areaWidth - (GRID_COLUMNS - 1) * gap) / GRID_COLUMNS,
+			(areaHeight - (float)(rows - 1) * gap) / (float)rows);
+		const float left = 560 + (areaWidth - (GRID_COLUMNS * cell + (GRID_COLUMNS - 1) * gap)) / 2;
+		const float top = 120;
+		for (int i = 0; i < count; i++) {
+			const float x = left + (float)(i % GRID_COLUMNS) * (cell + gap);
+			const float y = top + (float)(i / GRID_COLUMNS) * (cell + gap);
+			platform::fillRect(x, y, cell, cell, PANEL);
+			drawPortrait(entries_[(size_t)i], x + 2, y + 2, cell - 4, cell - 4, true);
+			if (i == cursor_)
+				frame(x - 3, y - 3, cell + 6, cell + 6, 3, blink);
+		}
+		nameY = top + (float)rows * (cell + gap) + 14;
 	}
 	const Entry &chosen = entries_[(size_t)cursor_];
-	centred("YOU: " + upper(chosen.name), 900, 400, 4, TEXT);
+	centred("YOU: " + upper(chosen.name), 900, nameY, count <= ROW_MAX ? 4 : 3, TEXT);
 	char line[96];
 	std::snprintf(line, sizeof line, "THE AI BEAT %s %d%% OF THE TIME IN TRAINING", upper(chosen.name).c_str(),
 		(int)(chosen.trainedWins * 100 + 0.5f));
-	centred(line, 900, 450, 2, DIM);
-	centred("YOU PLAY ON THE RIGHT", 900, 480, 2, DIM);
+	centred(line, 900, nameY + (count <= ROW_MAX ? 50 : 34), 2, DIM);
+	if (count <= ROW_MAX)
+		centred("YOU PLAY ON THE RIGHT", 900, nameY + 80, 2, DIM);
 
-	centred("LEFT / RIGHT: CHOOSE    ATTACK OR START: FIGHT    BACK: TITLE", w / 2, 660, 2, DIM);
+	centred(count <= ROW_MAX ? "LEFT / RIGHT: CHOOSE    ATTACK OR START: FIGHT    BACK: TITLE"
+							 : "ARROWS: CHOOSE    ATTACK OR START: FIGHT    BACK: TITLE",
+		w / 2, 660, 2, DIM);
 }
 
 } // namespace m360

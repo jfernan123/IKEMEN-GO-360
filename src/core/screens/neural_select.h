@@ -28,6 +28,11 @@ public:
 	bool cancelled() const { return cancelled_; }
 	const std::string &picked() const { return entries_[(size_t)cursor_].def; }
 
+	// Opponents beyond this many go in a grid of small portraits, GRID_COLUMNS wide, instead of a row of big ones.
+	static constexpr int ROW_MAX = 4, GRID_COLUMNS = 8;
+	// The most opponents neural.ini may list (opponent1 ... opponentN).
+	static constexpr int MAX_OPPONENTS = 64;
+
 private:
 	struct Entry {
 		std::string def, name;
